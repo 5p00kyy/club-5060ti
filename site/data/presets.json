@@ -3,6 +3,117 @@
     {
       "preset": {
         "schema_version": "1.0",
+        "id": "capy-qwen4-35b-a3b-nvfp4-2x5060ti",
+        "title": "Qwen4-35B-A3B NVFP4 on two RTX 5060 Ti 16GB cards with capy-flash",
+        "status": "alternative",
+        "provenance": "seed-tested",
+        "purpose": "Eight concurrent 128K-context requests on one 1M-token 16-bit KV pool in host RAM, every routed expert resident on the GPUs: ~147 tok/s for one request, ~271 tok/s total with eight busy.",
+        "hardware": {
+          "lane": "2x5060ti",
+          "gpu_count": 2,
+          "gpu_model": "NVIDIA GeForce RTX 5060 Ti",
+          "vram_per_gpu_gb": 16
+        },
+        "runtime": {
+          "engine": "NInfer",
+          "preset_file": "examples/capy-qwen4-35b-a3b.sh",
+          "version": "ValerioDolci/capy-flash v0.17.0",
+          "commit": "a26d0ce"
+        },
+        "model": {
+          "id": "qwen4_35b_a3b_nvfp4_a16_vision.ninfer",
+          "family": "Qwen4",
+          "architecture": "moe",
+          "parameter_class": "35B-A3B",
+          "quant": "NVFP4 experts",
+          "source": "Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash"
+        },
+        "serving": {
+          "kv_cache": "bf16 (host RAM, --kv-ram-active)",
+          "max_model_len": 131072,
+          "kv_pool_tokens": 1048576,
+          "max_concurrency": 8,
+          "tensor_parallel_size": 2,
+          "speculation": "MTP n=2",
+          "thinking": "on",
+          "vision": false
+        },
+        "profile": "data/benchmark-profiles/high-context.json",
+        "context": {
+          "target_tokens": 131072,
+          "minimum_useful_tokens": 131072
+        },
+        "known_evidence": [
+          "data/evidence/capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k.json",
+          "docs/capy-qwen4-35b-a3b.md"
+        ],
+        "caveats": [
+          "Needs two Blackwell (sm_120) 16 GB cards: experts are split by parity across both GPUs; no single-card or CPU-expert route for this model in v0.17.0.",
+          "Do not use --profile 35b-a3b for multiple requests: its conversation cache conflicts with --no-prefix-reuse. The launcher sets the flags explicitly.",
+          "Eight concurrent requests is the engine's maximum for this model.",
+          "Prompts are read one at a time across slots (~2,000 tok/s at 60K to 120K); --decode-share 1 keeps other requests decoding meanwhile.",
+          "Needs about 16 GiB of pinned host RAM for the 1M BF16 pool.",
+          "Single machine, one run per configuration; quality within noise of Qwen3.8 27B QUASAR on our small suite."
+        ],
+        "_source_file": "data/presets/capy-qwen4-35b-a3b-nvfp4-2x5060ti.json"
+      },
+      "published_evidence": [
+        {
+          "schema_version": "1.0",
+          "id": "capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k",
+          "preset": "capy-qwen4-35b-a3b-nvfp4-2x5060ti",
+          "status": "published",
+          "provenance": "seed-tested",
+          "context": {
+            "highest_useful_tokens": 131072,
+            "server_effective_tokens": 131072,
+            "server_configured_tokens": 131072,
+            "actual_prompt_tokens": {
+              "retrieval": 115421,
+              "sustained_generation": 91826
+            },
+            "validated_for": "Long-context marker retrieval and sustained generation at the per-request limit, served with 8 slots on a 1M-token bf16 KV pool in host RAM, lowest reasoning effort per request"
+          },
+          "evidence": {
+            "checks": {
+              "retrieval_repeats": 2,
+              "sustained_generation_repeats": 2,
+              "prompt_cache_disabled": true,
+              "unique_leading_request_nonce": true,
+              "thinking_disabled_explicitly": true,
+              "visible_final_content_required": true,
+              "sustained_output_tokens": 3072,
+              "minimum_generated_tokens": 1076
+            },
+            "metrics": {
+              "median_prefill_tok_s": 3029.718,
+              "median_sustained_prefill_tok_s": 3068.693,
+              "median_retrieval_prefill_tok_s": 2990.435,
+              "median_decode_tok_s": 143.376,
+              "median_wall_seconds": 40.642,
+              "median_draft_acceptance_rate": 0.529,
+              "vram_used_mb_per_gpu": 14918
+            }
+          },
+          "source_receipts": [
+            "data/evidence/receipts/capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k-20261205-nothink.json"
+          ],
+          "caveats": [
+            "Qwen4 reasoning cannot be fully switched off: enable_thinking=false selects the lowest effort, so these requests still produced a short reasoning block before the answer.",
+            "Measured one request at a time on the 8-slot production config; concurrent behaviour is in docs/capy-qwen4-35b-a3b.md.",
+            "The server reported no per-request context to the profile script (capy exposes no /props), so the 131,072 tier is the configured --max-context.",
+            "Single machine. 1M-token recall (5/5 at 498K and 1.04M) was checked separately with a one-slot config and is described in the guide, not in this bundle."
+          ],
+          "_source_file": "data/evidence/capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k.json"
+        }
+      ],
+      "candidate_evidence": [],
+      "archived_evidence": [],
+      "ready_for_default": true
+    },
+    {
+      "preset": {
+        "schema_version": "1.0",
         "id": "muse-glimmer-30b-q4-dynamic-2x5060ti",
         "title": "Muse Glimmer 30B dynamic Q4 on two RTX 5060 Ti 16GB cards",
         "status": "recommended",

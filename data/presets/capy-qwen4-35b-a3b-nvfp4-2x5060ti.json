@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "id": "capy-qwen4-35b-a3b-nvfp4-2x5060ti",
+  "title": "Qwen4-35B-A3B NVFP4 on two RTX 5060 Ti 16GB cards with capy-flash",
+  "status": "alternative",
+  "provenance": "seed-tested",
+  "purpose": "Eight concurrent 128K-context requests on one 1M-token 16-bit KV pool in host RAM, every routed expert resident on the GPUs: ~147 tok/s for one request, ~271 tok/s total with eight busy.",
+  "hardware": {
+    "lane": "2x5060ti",
+    "gpu_count": 2,
+    "gpu_model": "NVIDIA GeForce RTX 5060 Ti",
+    "vram_per_gpu_gb": 16
+  },
+  "runtime": {
+    "engine": "NInfer",
+    "preset_file": "examples/capy-qwen4-35b-a3b.sh",
+    "version": "ValerioDolci/capy-flash v0.17.0",
+    "commit": "a26d0ce"
+  },
+  "model": {
+    "id": "qwen4_35b_a3b_nvfp4_a16_vision.ninfer",
+    "family": "Qwen4",
+    "architecture": "moe",
+    "parameter_class": "35B-A3B",
+    "quant": "NVFP4 experts",
+    "source": "Feyd89/Qwen4-35B-A3B-NVFP4-capy-flash"
+  },
+  "serving": {
+    "kv_cache": "bf16 (host RAM, --kv-ram-active)",
+    "max_model_len": 131072,
+    "kv_pool_tokens": 1048576,
+    "max_concurrency": 8,
+    "tensor_parallel_size": 2,
+    "speculation": "MTP n=2",
+    "thinking": "on",
+    "vision": false
+  },
+  "profile": "data/benchmark-profiles/high-context.json",
+  "context": {
+    "target_tokens": 131072,
+    "minimum_useful_tokens": 131072
+  },
+  "known_evidence": [
+    "data/evidence/capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k.json",
+    "docs/capy-qwen4-35b-a3b.md"
+  ],
+  "caveats": [
+    "Needs two Blackwell (sm_120) 16 GB cards: experts are split by parity across both GPUs; no single-card or CPU-expert route for this model in v0.17.0.",
+    "Do not use --profile 35b-a3b for multiple requests: its conversation cache conflicts with --no-prefix-reuse. The launcher sets the flags explicitly.",
+    "Eight concurrent requests is the engine's maximum for this model.",
+    "Prompts are read one at a time across slots (~2,000 tok/s at 60K to 120K); --decode-share 1 keeps other requests decoding meanwhile.",
+    "Needs about 16 GiB of pinned host RAM for the 1M BF16 pool.",
+    "Single machine, one run per configuration; quality within noise of Qwen3.8 27B QUASAR on our small suite."
+  ]
+}
