@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "id": "capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k",
+  "preset": "capy-qwen4-35b-a3b-nvfp4-2x5060ti",
+  "status": "published",
+  "provenance": "seed-tested",
+  "context": {
+    "highest_useful_tokens": 131072,
+    "server_effective_tokens": 131072,
+    "server_configured_tokens": 131072,
+    "actual_prompt_tokens": {
+      "retrieval": 115421,
+      "sustained_generation": 91826
+    },
+    "validated_for": "Long-context marker retrieval and sustained generation at the per-request limit, served with 8 slots on a 1M-token bf16 KV pool in host RAM, lowest reasoning effort per request"
+  },
+  "evidence": {
+    "checks": {
+      "retrieval_repeats": 2,
+      "sustained_generation_repeats": 2,
+      "prompt_cache_disabled": true,
+      "unique_leading_request_nonce": true,
+      "thinking_disabled_explicitly": true,
+      "visible_final_content_required": true,
+      "sustained_output_tokens": 3072,
+      "minimum_generated_tokens": 1076
+    },
+    "metrics": {
+      "median_prefill_tok_s": 3029.718,
+      "median_sustained_prefill_tok_s": 3068.693,
+      "median_retrieval_prefill_tok_s": 2990.435,
+      "median_decode_tok_s": 143.376,
+      "median_wall_seconds": 40.642,
+      "median_draft_acceptance_rate": 0.529,
+      "vram_used_mb_per_gpu": 14918
+    }
+  },
+  "source_receipts": [
+    "data/evidence/receipts/capy-qwen4-35b-a3b-nvfp4-2x5060ti-131k-20261205-nothink.json"
+  ],
+  "caveats": [
+    "Qwen4 reasoning cannot be fully switched off: enable_thinking=false selects the lowest effort, so these requests still produced a short reasoning block before the answer.",
+    "Measured one request at a time on the 8-slot production config; concurrent behaviour is in docs/capy-qwen4-35b-a3b.md.",
+    "The server reported no per-request context to the profile script (capy exposes no /props), so the 131,072 tier is the configured --max-context.",
+    "Single machine. 1M-token recall (5/5 at 498K and 1.04M) was checked separately with a one-slot config and is described in the guide, not in this bundle."
+  ]
+}
