@@ -16,13 +16,20 @@ NEEDLE = "CLUB-5060TI-HIGH-CONTEXT-NEEDLE-48291"
 class Handler(BaseHTTPRequestHandler):
     cache_flags = []
     thinking_flags = []
+    effort_flags = []
+    props_only = False
 
     def log_message(self, *_args):
         pass
 
     def do_GET(self):
         if self.path == "/v1/models":
-            self._send({"data": [{"id": "test-model", "status": {"args": ["--ctx-size", "16384"]}}]})
+            # llama.cpp lists the model without launch args; slots live on /props.
+            status = {} if Handler.props_only else {"args": ["--ctx-size", "16384"]}
+            self._send({"data": [{"id": "test-model", "status": status}]})
+            return
+        if self.path == "/props" and Handler.props_only:
+            self._send({"total_slots": 2, "default_generation_settings": {"n_ctx": 16384}})
             return
         self.send_error(404)
 
@@ -33,6 +40,7 @@ class Handler(BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         Handler.cache_flags.append(request.get("cache_prompt"))
         Handler.thinking_flags.append((request.get("chat_template_kwargs") or {}).get("enable_thinking"))
+        Handler.effort_flags.append(request.get("reasoning_effort"))
         prompt = request["messages"][0]["content"]
         retrieval = "reply with only the exact key" in prompt.lower()
         prompt_tokens = prompt.count("Benchmark context filler.") * 28 + 24
@@ -93,6 +101,13 @@ def main():
             assert all(flag is False for flag in Handler.cache_flags)
             assert Handler.thinking_flags.count(None) >= 6
             assert Handler.thinking_flags.count(False) >= 6
+            assert Handler.effort_flags.count("off") == Handler.thinking_flags.count(False)
+            Handler.props_only = True
+            third = run(server, Path(directory) / "third.json", disable_thinking=True)
+            assert third["active_server_parallel"] == 2
+            assert third["active_server_context_tokens"] == 32768
+            assert third["effective_request_context_tokens"] == 16384
+            assert third["requested_context_matches_server"] is True
     finally:
         server.shutdown()
     print("high-context profile contract test passed")
