@@ -34,6 +34,22 @@ def get_json(url, timeout, api_key):
         return json.loads(response.read().decode())
 
 
+def server_props(base_url, timeout, api_key):
+    """llama.cpp reports slots on /props at the server root, not on /v1/models."""
+    root = base_url.rstrip("/")
+    if root.endswith("/v1"):
+        root = root[:-3]
+    try:
+        props = get_json(root + "/props", timeout, api_key)
+    except Exception:
+        return None, None
+    slots = props.get("total_slots")
+    per_slot = (props.get("default_generation_settings") or {}).get("n_ctx")
+    slots = slots if isinstance(slots, int) and slots > 0 else None
+    per_slot = per_slot if isinstance(per_slot, int) and per_slot > 0 else None
+    return slots, per_slot
+
+
 def arg_after(values, *names):
     for index, value in enumerate(values or []):
         if value in names and index + 1 < len(values):
@@ -81,7 +97,10 @@ def call(args, kind, lines, output_tokens):
         "cache_prompt": False,
     }
     if args.disable_thinking:
+        # Some templates (Qwen4 on llama.cpp) reject enable_thinking=false when the
+        # server default reasoning effort is high, so turn the effort off as well.
         payload["chat_template_kwargs"] = {"enable_thinking": False}
+        payload["reasoning_effort"] = "off"
     started = time.monotonic()
     try:
         response = request(args.base_url.rstrip("/") + "/chat/completions", payload, args.timeout, args.api_key)
@@ -202,12 +221,19 @@ def main():
     if active is None:
         raise SystemExit(f"model {args.model!r} is not listed by /models")
     reported_context = arg_after(active.get("args"), "--ctx-size", "-c")
-    reported_parallel = arg_after(active.get("args"), "--parallel", "-np") or "1"
+    reported_parallel = arg_after(active.get("args"), "--parallel", "-np")
     try:
         reported_total = int(reported_context) if reported_context else None
-        parallel = int(reported_parallel)
+        parallel = int(reported_parallel) if reported_parallel else None
     except ValueError:
         raise SystemExit("server reported an invalid ctx-size or parallel value")
+    if reported_total is None or parallel is None:
+        props_slots, props_slot_context = server_props(args.base_url, args.timeout, args.api_key)
+        if parallel is None and props_slots:
+            parallel = props_slots
+        if reported_total is None and props_slot_context:
+            reported_total = props_slot_context * (parallel or 1)
+    parallel = parallel or 1
     if parallel < 1:
         raise SystemExit("server reported parallel < 1")
     effective_context = reported_total // parallel if reported_total else None
