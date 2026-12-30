@@ -108,6 +108,7 @@
     }
 
     nav a:focus-visible,
+    .tier-tab:focus-visible,
     th[data-sort]:focus-visible,
     .check:focus-within {
       outline: 2px solid var(--blue);
@@ -625,11 +626,16 @@
     .tier-tab {
       flex: 1;
       padding: 8px 12px;
+      font: inherit;
       font-size: 11px;
       color: var(--text-2);
       cursor: pointer;
       text-align: center;
+      border-top: 0;
+      border-left: 0;
+      border-bottom: 0;
       border-right: 1px solid var(--line);
+      background: none;
       transition: background .15s, color .15s;
       user-select: none;
     }
@@ -739,7 +745,12 @@
       .wrap { width: min(100vw - 18px, 1220px); }
       .topbar { align-items: flex-start; }
       .brand { flex-direction: column; align-items: flex-start; gap: 2px; }
-      nav a { font-size: 12px; padding: 6px 8px; }
+      nav a { font-size: 12px; padding: 6px 8px; min-height: 44px; display: inline-flex; align-items: center; }
+      .preset-links a { min-height: 44px; }
+      input, select { min-height: 44px; }
+      .check { min-height: 44px; }
+      .check input { width: 20px; height: 20px; flex-shrink: 0; }
+      .tier-tab { min-height: 44px; }
       .meta, .preset-caveat { font-size: 12px; }
       .hw-bar { grid-template-columns: 1fr; gap: 7px; }
       .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -954,10 +965,10 @@
     </div>
 
     <div class="tier-bar" id="tier-bar">
-      <div class="tier-tab tier-recommended active" data-tier="all">all <span class="count" id="tier-count-all">0</span></div>
-      <div class="tier-tab tier-recommended" data-tier="recommended">recommended <span class="count" id="tier-count-recommended">0</span></div>
-      <div class="tier-tab tier-capable" data-tier="capable">capable <span class="count" id="tier-count-capable">0</span></div>
-      <div class="tier-tab tier-experimental" data-tier="experimental">experimental <span class="count" id="tier-count-experimental">0</span></div>
+      <button type="button" class="tier-tab tier-recommended active" data-tier="all">all <span class="count" id="tier-count-all">0</span></button>
+      <button type="button" class="tier-tab tier-recommended" data-tier="recommended">recommended <span class="count" id="tier-count-recommended">0</span></button>
+      <button type="button" class="tier-tab tier-capable" data-tier="capable">capable <span class="count" id="tier-count-capable">0</span></button>
+      <button type="button" class="tier-tab tier-experimental" data-tier="experimental">experimental <span class="count" id="tier-count-experimental">0</span></button>
     </div>
 
     <section class="sec">
