@@ -1054,6 +1054,22 @@
       return current;
     };
 
+    const isHiddenDeprecated = (item, includeArchived, level) =>
+      !includeArchived && !level && get(item, 'promotion_level', '') === 'deprecated';
+    const tierCountsFor = (results, includeArchived, level) => {
+      const counts = { all: results.length, recommended: 0, capable: 0, experimental: 0 };
+      for (const item of results) {
+        // A deprecated row is counted only when the results filter would
+        // show it: archived imports ticked, or level filter is deprecated.
+        if (!includeArchived && level !== 'deprecated' && get(item, 'promotion_level', '') === 'deprecated') continue;
+        const t = get(item, 'tier', '');
+        if (t) counts[t] = (counts[t] || 0) + 1;
+      }
+      return counts;
+    };
+    const hiddenDeprecatedInTier = (results, tier, includeArchived, level, passesOtherFilters) =>
+      results.some((item) => get(item, 'tier', '') === tier && isHiddenDeprecated(item, includeArchived, level) && (!passesOtherFilters || passesOtherFilters(item)));
+
     const unique = (items) => Array.from(new Set(items.filter(Boolean))).sort((a, b) => String(a).localeCompare(String(b)));
     const displayMetric = (item, key) => {
       const normalized = get(item, '_display_metrics.' + key, null);
@@ -1497,7 +1513,7 @@
       filteredResults = allResults.filter((item) => {
         const gpuLabel = gpuFilterLabel(item);
         const itemLevel = get(item, 'promotion_level', '');
-        if (!includeArchived && !level && itemLevel === 'deprecated') return false;
+        if (isHiddenDeprecated(item, includeArchived, level)) return false;
         if (search && !resultText(item).includes(search)) return false;
         if (gpu && gpuLabel !== gpu) return false;
         if (engine && get(item, 'runtime.engine', '') !== engine) return false;
@@ -1645,8 +1661,32 @@
       buildHardwareLane(filteredResults);
       const maxDecode = Math.max(1, ...visibleResults.map((item) => Number(decodeTokS(item) || 0)));
       const maxPrompt = Math.max(1, ...visibleResults.map((item) => Number(promptTokS(item) || 0)));
+      const includeArchived = document.getElementById('archived-filter').checked;
+      const level = document.getElementById('level-filter').value;
+      // Ticking archived imports only lifts the deprecated hide, so the
+      // tick message is true only if a hidden deprecated row in this tier
+      // also passes every other filter, as in applyFilters.
+      const search = document.getElementById('search').value.trim().toLowerCase();
+      const gpu = document.getElementById('gpu-filter').value;
+      const engine = document.getElementById('engine-filter').value;
+      const spec = document.getElementById('spec-filter').value;
+      const thinking = document.getElementById('thinking-filter').value;
+      const family = document.getElementById('family-filter').value;
+      const prompt = document.getElementById('prompt-filter').value;
+      const passesOtherFilters = (item) => {
+        if (search && !resultText(item).includes(search)) return false;
+        if (gpu && gpuFilterLabel(item) !== gpu) return false;
+        if (engine && get(item, 'runtime.engine', '') !== engine) return false;
+        if (spec && specLabel(item) !== spec) return false;
+        if (thinking && get(item, 'serving.thinking', 'unknown') !== thinking) return false;
+        if (family && get(item, 'model.family', '') !== family) return false;
+        if (prompt && get(item, 'benchmark.prompt_set', '') !== prompt) return false;
+        return true;
+      };
+      const tierHasHiddenDeprecated = tierFilter !== 'all' && hiddenDeprecatedInTier(allResults, tierFilter, includeArchived, level, passesOtherFilters);
+      const tierEmptyMessage = 'No rows in this tier are published yet. Tick archived imports to see deprecated rows.';
       if (!modelGroups.length) {
-        body.innerHTML = '<div class="model-card"><div class="model-head"><div class="muted">No rows match the current filters. Clear the search or broaden the selected filters.</div></div></div>';
+        body.innerHTML = '<div class="model-card"><div class="model-head"><div class="muted">' + (tierHasHiddenDeprecated ? tierEmptyMessage : 'No rows match the current filters. Clear the search or broaden the selected filters.') + '</div></div></div>';
       } else {
         body.innerHTML = modelGroups.map((group) => renderModelCard(group, maxDecode, maxPrompt)).join('');
       }
@@ -1657,12 +1697,10 @@
       document.getElementById('metric-mtp').textContent = modelGroups.filter((group) => specLabel(group.base) !== 'no MTP').length;
       document.getElementById('metric-archived').textContent = allResults.filter((item) => get(item, 'promotion_level', '') === 'deprecated').length;
 
-      // Tier counts (from all results, not filtered)
-      const tierCounts = { all: allResults.length };
-      for (const item of allResults) {
-        const t = get(item, 'tier', '');
-        tierCounts[t] = (tierCounts[t] || 0) + 1;
-      }
+      // Tier counts match what the visitor sees: deprecated rows are
+      // hidden unless archived imports is ticked or the level filter
+      // is deprecated, so they are not counted in a tier. The all count stays the total.
+      const tierCounts = tierCountsFor(allResults, includeArchived, level);
       document.getElementById('tier-count-all').textContent = tierCounts.all || 0;
       document.getElementById('tier-count-recommended').textContent = tierCounts.recommended || 0;
       document.getElementById('tier-count-capable').textContent = tierCounts.capable || 0;
@@ -1682,7 +1720,7 @@
       const note = document.getElementById('compare-note');
       if (!visibleResults.length) {
         note.style.borderLeftColor = 'var(--red)';
-        note.textContent = 'No rows match the current filters.';
+        note.textContent = tierHasHiddenDeprecated ? tierEmptyMessage : 'No rows match the current filters.';
       } else if (prompts.length === 1 && contexts.length === 1 && engines.length === 1) {
         note.style.borderLeftColor = 'var(--green)';
         note.textContent = 'Strict lane: same engine, prompt set, and configured context across visible model cards.';
